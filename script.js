@@ -55,6 +55,7 @@ function calculateProduction() {
 
     resultados.push(resultado);
     mostrarResultado(resultado);
+    mostrarCuadro(resultado);
     enviarPorEmail(resultado);
 }
 
@@ -120,6 +121,35 @@ function mostrarResultado(r, guardado) {
     }
     pintar(!!guardado);
     actualizarContador();
+}
+
+function mostrarCuadro(r) {
+    var cont = document.getElementById("lastResult");
+    cont.innerHTML = "";
+    var card = document.createElement("div");
+    card.className = "result-card";
+    [
+        ["Hora", r.hora],
+        ["Contador de máquina", r.contadorMaquina],
+        ["Golpes de máquina", r.golpesMaquina],
+        ["Bultos de 1ra", r.bultos1],
+        ["Bultos de 2da", r.bultos2],
+        ["Unidades de 1ra", r.unidades1],
+        ["Unidades de 2da", r.unidades2],
+        ["Descarte (bolsas)", r.bolsasDescarte],
+        ["Descarte (%)", r.porcentajeDescarte.toFixed(2) + "%"]
+    ].forEach(function (f) {
+        var row = document.createElement("div");
+        row.className = "result-row";
+        var k = document.createElement("span");
+        k.textContent = f[0];
+        var v = document.createElement("strong");
+        v.textContent = f[1];
+        row.appendChild(k);
+        row.appendChild(v);
+        card.appendChild(row);
+    });
+    cont.appendChild(card);
 }
 
 function cargarGuardados() {
