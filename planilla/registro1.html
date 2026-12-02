@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Registro de Producción</title>
+<link rel="stylesheet" type="text/css" href="estiloRegistro.css">
+</head>
+<body>
+
+<div class="container">
+  <div class="header">
+    <div class="company-info">
+      <div>HISAN</div>
+    </div>
+    <div class="title">
+      <h1>REGISTRO DE PRODUCCIÓN</h1>
+    </div>
+    <div class="rpon-info">
+      <div>N°</div>
+      <div>RPON</div>
+      <div>Vigente desde...</div>
+    </div>
+  </div>
+
+  <div class="table-container">
+    <h2>DATOS GENERALES</h2>
+    <table>
+      <tr class="data-row">
+        <td>Fecha</td>
+        <td>Turno</td>
+        <td>Hora Inicio</td>
+        <td>Hora Finalización</td>
+      </tr>
+      <tr class="data-row">
+        <td>OT</td>
+        <td>Lote</td>
+        <td>Fecha de Vencimiento</td>
+        <td></td>
+      </tr>
+      <tr class="data-row">
+        <td>Cód. Producción</td>
+        <td>Producto</td>
+        <td></td>
+        <td></td>
+      </tr>
+    </table>
+  </div>
+
+  <!-- Contenedor para las tablas "Personal", "Control de Gel" y "Liberación de Línea" -->
+  <div class="table-container inline">
+    <!-- Tabla de Personal -->
+    <div id="personalTable">
+      <h3>Personal</h3>
+      <table>
+          <tr>
+              <td>Supervisor</td>
+              <td></td>
+          </tr>
+          <tr>
+              <td>Maquinista</td>
+              <td></td>
+          </tr>
+          <tr>
+              <td>Ayudante</td>
+              <td></td>
+          </tr>
+          <tr>
+              <td>Control de Calidad</td>
+              <td></td>
+          </tr>
+          <tr>
+              <td>Supervisor Control de Calidad</td>
+              <td></td>
+          </tr>
+      </table>
+    </div>
+
+    <!-- Tabla de Control de Gel -->
+    <div id="gelControlTable">
+      <h3>Control de Gel</h3>
+      <table>
+          <tr>
+              <td>Hora</td>
+              <td>Cant. (gr)</td>
+          </tr>
+          <tr>
+              <td></td>
+              <td></td>
+          </tr>
+          <tr>
+              <td></td>
+              <td></td>
+          </tr>
+          <tr>
+              <td></td>
+              <td></td>
+          </tr>
+      </table>
+    </div>
+
+    <!-- Tabla de Liberación de Línea -->
+    <div id="liberacionLineaTable">
+      <h3>Liberación de Línea</h3>
+      <table>
+          <tr>
+              <td>Hora</td>
+              <td>Firma</td>
+          </tr>
+          <tr>
+              <td></td>
+              <td></td>
+          </tr>
+      </table>
+    </div>
+  </div>
+
+  <div class="table-container">
+    <div class="table-container-item" style="width: 100%;">
+      <h3>Control de Producción</h3>
+      <table>
+        <tr>
+          <td>Hora</td>
+          <td>N° Contador de Máquina</td>
+          <td>Bultos de Primera</td>
+          <td>Bultos de Segunda</td>
+          <td>Golpes de Máquina</td>
+          <td>Unidades de Primera</td>
+          <td>Unidades de Segunda</td>
+          <td>Descarte (%)</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+        </tr>
+        <tr>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+        </tr>
+         <tr>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+        </tr>
+        <tr>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+        </tr>
+         <tr>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+        </tr>
+        <tr>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+        </tr>
+         <tr>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+        </tr>
+        <tr>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+        </tr>
+        <tr>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+        </tr>
+        <!-- Más filas aquí -->
+      </table>
+    </div>
+  </div>
+
+  <!-- Cuadro para tiempo de reparación de máquina, eficiencia de máquina y tiempo total de parada -->
+  <div id="machineInfo">
+    <h2>Información de la Máquina</h2>
+    <table>
+      <tr>
+        <td>Tiempo de Reparación de Máquina (min)</td>
+        <td></td>
+        <td>Eficiencia de Máquina (%)</td>
+        <td></td>
+        <td>Tiempo Total de Parada (min)</td>
+        <td></td>
+      </tr>
+    </table>
+  </div>
+
+</div>
+
+</body>
+</html>
+
+
+
