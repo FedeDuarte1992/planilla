@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Calculadora de Producción de Pañales</title>
+<link rel="stylesheet" type="text/css" href="estilo.css">
+</head>
+<body>
+<div id="container">
+    <h1>Calculadora de Producción de Pañales</h1>
+
+    <form id="productionForm" novalidate>
+        <label for="initialMachineCounter">Contador de Máquina Inicial</label>
+        <input type="number" inputmode="numeric" min="0" id="initialMachineCounter" name="initialMachineCounter" required>
+
+        <label for="currentMachineCounter">Contador de Máquina Actual</label>
+        <input type="number" inputmode="numeric" min="0" id="currentMachineCounter" name="currentMachineCounter" required>
+
+        <label for="quantityBags1">Bultos de Pañales de 1ra</label>
+        <input type="number" inputmode="numeric" min="0" id="quantityBags1" name="quantityBags1">
+
+        <label for="quantityBags2">Bultos de Pañales de 2da</label>
+        <input type="number" inputmode="numeric" min="0" id="quantityBags2" name="quantityBags2">
+
+        <label for="quantityBags">Bolsas de Descarte</label>
+        <input type="number" inputmode="numeric" min="0" id="quantityBags" name="quantityBags">
+
+        <label for="diaperSize">Tamaño de los bultos</label>
+        <select id="diaperSize" name="diaperSize">
+            <option value="80">80</option>
+            <option value="90">90</option>
+            <option value="100">100</option>
+        </select>
+
+        <button type="button" id="calcButton" onclick="calculateProduction()">Calcular Producción</button>
+        <div id="sendStatus" role="status"></div>
+    </form>
+
+    <div id="resultsContainer">
+        <details id="registros" open>
+            <summary>Registros (<span id="registrosCount">0</span>)</summary>
+            <div class="table-wrap">
+                <table id="resultTable">
+                    <thead>
+                        <tr>
+                            <th>Hora</th><th>Contador</th><th>Golpes</th><th>Bultos 1ra</th><th>Bultos 2da</th>
+                            <th>Unid. 1ra</th><th>Unid. 2da</th><th>Descarte (bolsas)</th><th>Descarte %</th><th>Estado</th><th>Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody id="resultBody"></tbody>
+                </table>
+            </div>
+        </details>
+    </div>
+</div>
+
+<script src="script.js"></script>
+</body>
+</html>

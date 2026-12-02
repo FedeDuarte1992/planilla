@@ -1,0 +1,181 @@
+var DESTINO_EMAIL = "fededuartefilo1@gmail.com";
+var resultados = [];
+
+function leerNumero(id) {
+    var valor = parseInt(document.getElementById(id).value, 10);
+    return isNaN(valor) ? null : valor;
+}
+
+function calculateProduction() {
+    var contadorInicial = leerNumero("initialMachineCounter");
+    var contadorActual = leerNumero("currentMachineCounter");
+    var bultos1 = leerNumero("quantityBags1");
+    var bultos2 = leerNumero("quantityBags2");
+    var bolsasDescarte = leerNumero("quantityBags");
+    var tamano = parseInt(document.getElementById("diaperSize").value, 10);
+
+    if (contadorInicial === null || contadorActual === null) {
+        alert("Completá el contador inicial y el actual.");
+        return;
+    }
+    var golpes = contadorActual - contadorInicial;
+    if (golpes <= 0) {
+        alert("El contador actual debe ser mayor que el contador inicial.");
+        return;
+    }
+
+    var vacio1 = !bultos1, vacio2 = !bultos2, vacioD = !bolsasDescarte;
+    var unidades1 = (bultos1 || 0) * tamano;
+    var unidades2 = (bultos2 || 0) * tamano;
+    var descarte = (bolsasDescarte || 0) * tamano;
+
+    // Si falta exactamente un dato, se deduce del total de golpes
+    if (vacio1 && !vacio2 && !vacioD) unidades1 = golpes - unidades2 - descarte;
+    else if (!vacio1 && vacio2 && !vacioD) unidades2 = golpes - unidades1 - descarte;
+    else if (!vacio1 && !vacio2 && vacioD) descarte = golpes - unidades1 - unidades2;
+
+    if (unidades1 < 0 || unidades2 < 0 || descarte < 0) {
+        alert("Los datos ingresados superan los golpes de máquina. Revisalos.");
+        return;
+    }
+
+    var resultado = {
+        id: Date.now(),
+        hora: new Date().toLocaleTimeString("es-AR"),
+        contadorMaquina: contadorActual,
+        bultos1: Math.round(unidades1 / tamano * 100) / 100,
+        bultos2: Math.round(unidades2 / tamano * 100) / 100,
+        golpesMaquina: golpes,
+        unidades1: unidades1,
+        unidades2: unidades2,
+        bolsasDescarte: Math.round(descarte / tamano * 100) / 100,
+        descarte: descarte,
+        porcentajeDescarte: descarte / golpes * 100
+    };
+
+    resultados.push(resultado);
+    mostrarResultado(resultado);
+    enviarPorEmail(resultado);
+}
+
+var STORAGE_KEY = "planilla_registros";
+
+function leerGuardados() {
+    try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+    } catch (e) {
+        return [];
+    }
+}
+
+function escribirGuardados(lista) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(lista));
+}
+
+function actualizarContador() {
+    document.getElementById("registrosCount").textContent =
+        document.getElementById("resultBody").rows.length;
+}
+
+function crearBoton(texto, clase, onclick) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "small-btn " + clase;
+    b.textContent = texto;
+    b.onclick = onclick;
+    return b;
+}
+
+function mostrarResultado(r, guardado) {
+    var tbody = document.getElementById("resultBody");
+    var tr = tbody.insertRow(0);
+
+    [r.hora, r.contadorMaquina, r.golpesMaquina, r.bultos1, r.bultos2,
+        r.unidades1, r.unidades2, r.bolsasDescarte,
+        r.porcentajeDescarte.toFixed(2) + "%"].forEach(function (valor) {
+        tr.insertCell(-1).textContent = valor;
+    });
+
+    var estado = tr.insertCell(-1);
+    var acciones = tr.insertCell(-1);
+    acciones.className = "acciones";
+
+    function pintar(saved) {
+        estado.textContent = saved ? "Guardado" : "Sin guardar";
+        acciones.innerHTML = "";
+        if (!saved) {
+            acciones.appendChild(crearBoton("Guardar", "save-btn", function () {
+                var lista = leerGuardados();
+                lista.push(r);
+                escribirGuardados(lista);
+                pintar(true);
+            }));
+        }
+        acciones.appendChild(crearBoton("Eliminar", "delete-btn", function () {
+            escribirGuardados(leerGuardados().filter(function (g) { return g.id !== r.id; }));
+            resultados = resultados.filter(function (item) { return item !== r; });
+            tr.remove();
+            actualizarContador();
+        }));
+    }
+    pintar(!!guardado);
+    actualizarContador();
+}
+
+function cargarGuardados() {
+    leerGuardados().forEach(function (r) { mostrarResultado(r, true); });
+}
+document.addEventListener("DOMContentLoaded", cargarGuardados);
+
+function textoResultado(r) {
+    return "Hora: " + r.hora +
+        "\nContador de máquina: " + r.contadorMaquina +
+        "\nGolpes de máquina: " + r.golpesMaquina +
+        "\nBultos de 1ra: " + r.bultos1 +
+        "\nBultos de 2da: " + r.bultos2 +
+        "\nUnidades de 1ra: " + r.unidades1 +
+        "\nUnidades de 2da: " + r.unidades2 +
+        "\nDescarte (bolsas): " + r.bolsasDescarte +
+        "\nDescarte (%): " + r.porcentajeDescarte.toFixed(2) + "%";
+}
+
+function enviarPorEmail(r) {
+    var estado = document.getElementById("sendStatus");
+    estado.className = "";
+    estado.textContent = "Enviando por mail...";
+
+    fetch("https://formsubmit.co/ajax/" + encodeURIComponent(DESTINO_EMAIL), {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Accept": "application/json" },
+        body: JSON.stringify({
+            _subject: "Cálculo de producción - " + r.hora,
+            _template: "table",
+            Hora: r.hora,
+            "Contador de máquina": r.contadorMaquina,
+            "Golpes de máquina": r.golpesMaquina,
+            "Bultos de 1ra": r.bultos1,
+            "Bultos de 2da": r.bultos2,
+            "Unidades de 1ra": r.unidades1,
+            "Unidades de 2da": r.unidades2,
+            "Descarte (bolsas)": r.bolsasDescarte,
+            "Descarte (%)": r.porcentajeDescarte.toFixed(2) + "%"
+        })
+    }).then(function (resp) {
+        return resp.json().catch(function () { return {}; }).then(function (data) {
+            if (!resp.ok || data.success === "false" || data.success === false) {
+                throw new Error(data.message || ("HTTP " + resp.status));
+            }
+            estado.className = "ok";
+            estado.textContent = "Resultado enviado por mail.";
+        });
+    }).catch(function (err) {
+        estado.className = "error";
+        estado.innerHTML = "";
+        estado.appendChild(document.createTextNode("No se pudo enviar (" + err.message + "). "));
+        var a = document.createElement("a");
+        a.href = "mailto:" + DESTINO_EMAIL + "?subject=" + encodeURIComponent("Cálculo de producción") +
+            "&body=" + encodeURIComponent(textoResultado(r));
+        a.textContent = "Enviar desde mi app de mail";
+        estado.appendChild(a);
+    });
+}
