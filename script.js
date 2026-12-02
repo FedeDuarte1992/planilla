@@ -1,4 +1,6 @@
 var DESTINO_EMAIL = "fededuartefilo1@gmail.com";
+// Clave gratuita de web3forms.com (envío en ~1 segundo). Vacía = se usa FormSubmit, que tarda ~30 s.
+var WEB3FORMS_KEY = "";
 var resultados = [];
 
 function leerNumero(id) {
@@ -178,14 +180,23 @@ function dbFetch(path, opciones) {
     });
 }
 
+function mostrarEstadoDb(texto, ok) {
+    var el = document.getElementById("dbStatus");
+    el.className = ok ? "ok" : "error";
+    el.textContent = texto;
+}
+
 function dbGuardar(r) {
     if (!dbActiva()) return;
+    mostrarEstadoDb("Guardando en la base de datos...", true);
     dbFetch("", {
         method: "POST",
         headers: { "Prefer": "resolution=merge-duplicates" },
         body: JSON.stringify({ id: r.id, data: r })
-    }).catch(function () {
-        document.getElementById("sendStatus").textContent = "No se pudo guardar en la base de datos (queda en este dispositivo).";
+    }).then(function () {
+        mostrarEstadoDb("Guardado en la base de datos.", true);
+    }).catch(function (err) {
+        mostrarEstadoDb("No se pudo guardar en la base de datos (" + err.message + "). Queda en este dispositivo.", false);
     });
 }
 
@@ -250,22 +261,30 @@ function enviarPorEmail(r) {
     estado.className = "";
     estado.textContent = "Enviando por mail...";
 
-    fetch("https://formsubmit.co/ajax/" + encodeURIComponent(DESTINO_EMAIL), {
+    var usaWeb3 = !!WEB3FORMS_KEY;
+    var datos = {
+        Hora: r.hora,
+        "Contador de máquina": r.contadorMaquina,
+        "Golpes de máquina": r.golpesMaquina,
+        "Bultos de 1ra": r.bultos1,
+        "Bultos de 2da": r.bultos2,
+        "Unidades de 1ra": r.unidades1,
+        "Unidades de 2da": r.unidades2,
+        "Descarte (bolsas)": r.bolsasDescarte,
+        "Descarte (%)": r.porcentajeDescarte.toFixed(2) + "%"
+    };
+    if (usaWeb3) {
+        datos.access_key = WEB3FORMS_KEY;
+        datos.subject = "Cálculo de producción - " + r.hora;
+    } else {
+        datos._subject = "Cálculo de producción - " + r.hora;
+        datos._template = "table";
+    }
+
+    fetch(usaWeb3 ? "https://api.web3forms.com/submit" : "https://formsubmit.co/ajax/" + encodeURIComponent(DESTINO_EMAIL), {
         method: "POST",
         headers: { "Content-Type": "application/json", "Accept": "application/json" },
-        body: JSON.stringify({
-            _subject: "Cálculo de producción - " + r.hora,
-            _template: "table",
-            Hora: r.hora,
-            "Contador de máquina": r.contadorMaquina,
-            "Golpes de máquina": r.golpesMaquina,
-            "Bultos de 1ra": r.bultos1,
-            "Bultos de 2da": r.bultos2,
-            "Unidades de 1ra": r.unidades1,
-            "Unidades de 2da": r.unidades2,
-            "Descarte (bolsas)": r.bolsasDescarte,
-            "Descarte (%)": r.porcentajeDescarte.toFixed(2) + "%"
-        })
+        body: JSON.stringify(datos)
     }).then(function (resp) {
         return resp.json().catch(function () { return {}; }).then(function (data) {
             if (!resp.ok || data.success === "false" || data.success === false) {
