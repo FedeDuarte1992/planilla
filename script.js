@@ -54,8 +54,8 @@ function calculateProduction() {
     };
 
     resultados.push(resultado);
-    mostrarResultado(resultado);
-    mostrarCuadro(resultado);
+    var controles = mostrarResultado(resultado);
+    mostrarCuadro(resultado, controles);
     enviarPorEmail(resultado);
 }
 
@@ -90,6 +90,9 @@ function crearBoton(texto, clase, onclick) {
 function mostrarResultado(r, guardado) {
     var tbody = document.getElementById("resultBody");
     var tr = tbody.insertRow(0);
+    var guardando = false;
+    var cuadro = null;
+    var botonCuadro = null;
 
     [r.hora, r.contadorMaquina, r.golpesMaquina, r.bultos1, r.bultos2,
         r.unidades1, r.unidades2, r.bolsasDescarte,
@@ -101,31 +104,75 @@ function mostrarResultado(r, guardado) {
     var acciones = tr.insertCell(-1);
     acciones.className = "acciones";
 
-    function pintar(saved) {
-        estado.textContent = saved ? "Guardado" : "Sin guardar";
+    function pintar() {
+        estado.textContent = guardando ? "Guardando..." : guardado ? "Guardado" :
+            r.pendienteDb ? "Solo en dispositivo" : "Sin guardar";
         acciones.innerHTML = "";
-        if (!saved) {
-            acciones.appendChild(crearBoton("Guardar", "save-btn", function () {
-                var lista = leerGuardados();
-                lista.push(r);
-                escribirGuardados(lista);
-                dbGuardar(r);
-                pintar(true);
-            }));
+        if (!guardado) {
+            var botonTabla = crearBoton("Guardar", "save-btn", guardar);
+            botonTabla.disabled = guardando;
+            acciones.appendChild(botonTabla);
         }
-        acciones.appendChild(crearBoton("Eliminar", "delete-btn", function () {
+        if (botonCuadro) {
+            botonCuadro.textContent = guardando ? "Guardando..." : guardado ? "Guardado" :
+                r.pendienteDb ? "Reintentar guardar" : "Guardar";
+            botonCuadro.disabled = guardando || guardado;
+        }
+        var botonEliminar = crearBoton("Eliminar", "delete-btn", function () {
             escribirGuardados(leerGuardados().filter(function (g) { return g.id !== r.id; }));
             dbEliminar(r.id);
             resultados = resultados.filter(function (item) { return item !== r; });
             tr.remove();
+            if (cuadro) cuadro.remove();
             actualizarContador();
-        }));
+        });
+        botonEliminar.disabled = guardando;
+        acciones.appendChild(botonEliminar);
     }
-    pintar(!!guardado);
+
+    function guardar() {
+        if (guardando || guardado) return;
+        r.pendienteDb = true;
+        try {
+            var lista = leerGuardados().filter(function (item) { return item.id !== r.id; });
+            lista.push(r);
+            escribirGuardados(lista);
+        } catch (err) {
+            mostrarEstadoDb("No se pudo guardar en este dispositivo: " + err.message, false);
+            return;
+        }
+        guardando = true;
+        pintar();
+        dbGuardar(r).then(function (exito) {
+            guardando = false;
+            if (exito) {
+                guardado = true;
+                delete r.pendienteDb;
+                try {
+                    var lista = leerGuardados().filter(function (item) { return item.id !== r.id; });
+                    lista.push(r);
+                    escribirGuardados(lista);
+                } catch (err) {
+                    mostrarEstadoDb("Guardado en la base de datos, pero no en este dispositivo: " + err.message, false);
+                }
+            }
+            pintar();
+        });
+    }
+
+    pintar();
     actualizarContador();
+    return {
+        agregarAlCuadro: function (elemento) {
+            cuadro = elemento;
+            botonCuadro = crearBoton("Guardar", "save-btn", guardar);
+            cuadro.appendChild(botonCuadro);
+            pintar();
+        }
+    };
 }
 
-function mostrarCuadro(r) {
+function mostrarCuadro(r, controles) {
     var cont = document.getElementById("lastResult");
     cont.innerHTML = "";
     var card = document.createElement("div");
@@ -151,6 +198,7 @@ function mostrarCuadro(r) {
         row.appendChild(v);
         card.appendChild(row);
     });
+    controles.agregarAlCuadro(card);
     cont.appendChild(card);
 }
 
@@ -185,16 +233,23 @@ function mostrarEstadoDb(texto, ok) {
 }
 
 function dbGuardar(r) {
-    if (!dbActiva()) return;
+    if (!dbActiva()) {
+        mostrarEstadoDb("La base de datos no está configurada. Queda en este dispositivo.", false);
+        return Promise.resolve(false);
+    }
     mostrarEstadoDb("Guardando en la base de datos...", true);
-    dbFetch("", {
+    var datos = Object.assign({}, r);
+    delete datos.pendienteDb;
+    return dbFetch("", {
         method: "POST",
         headers: { "Prefer": "resolution=merge-duplicates" },
-        body: JSON.stringify({ id: r.id, data: r })
+        body: JSON.stringify({ id: r.id, data: datos })
     }).then(function () {
         mostrarEstadoDb("Guardado en la base de datos.", true);
+        return true;
     }).catch(function (err) {
         mostrarEstadoDb("No se pudo guardar en la base de datos (" + err.message + "). Queda en este dispositivo.", false);
+        return false;
     });
 }
 
@@ -213,7 +268,7 @@ function dbListar() {
 
 function cargarGuardados() {
     var locales = leerGuardados();
-    locales.forEach(function (r) { mostrarResultado(r, true); });
+    locales.forEach(function (r) { mostrarResultado(r, !r.pendienteDb); });
     if (!dbActiva()) return;
 
     dbListar().then(function (remotos) {
