@@ -1,6 +1,4 @@
 var DESTINO_EMAIL = "fededuartefilo1@gmail.com";
-// Clave gratuita de web3forms.com (envío en ~1 segundo). Vacía = se usa FormSubmit, que tarda ~30 s.
-var WEB3FORMS_KEY = "";
 var resultados = [];
 
 function leerNumero(id) {
@@ -261,8 +259,9 @@ function enviarPorEmail(r) {
     estado.className = "";
     estado.textContent = "Enviando por mail...";
 
-    var usaWeb3 = !!WEB3FORMS_KEY;
     var datos = {
+        _subject: "Cálculo de producción - " + r.hora,
+        _template: "table",
         Hora: r.hora,
         "Contador de máquina": r.contadorMaquina,
         "Golpes de máquina": r.golpesMaquina,
@@ -273,15 +272,7 @@ function enviarPorEmail(r) {
         "Descarte (bolsas)": r.bolsasDescarte,
         "Descarte (%)": r.porcentajeDescarte.toFixed(2) + "%"
     };
-    if (usaWeb3) {
-        datos.access_key = WEB3FORMS_KEY;
-        datos.subject = "Cálculo de producción - " + r.hora;
-    } else {
-        datos._subject = "Cálculo de producción - " + r.hora;
-        datos._template = "table";
-    }
-
-    fetch(usaWeb3 ? "https://api.web3forms.com/submit" : "https://formsubmit.co/ajax/" + encodeURIComponent(DESTINO_EMAIL), {
+    fetch("https://formsubmit.co/ajax/" + encodeURIComponent(DESTINO_EMAIL), {
         method: "POST",
         headers: { "Content-Type": "application/json", "Accept": "application/json" },
         body: JSON.stringify(datos)
