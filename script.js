@@ -109,11 +109,13 @@ function mostrarResultado(r, guardado) {
                 var lista = leerGuardados();
                 lista.push(r);
                 escribirGuardados(lista);
+                dbGuardar(r);
                 pintar(true);
             }));
         }
         acciones.appendChild(crearBoton("Eliminar", "delete-btn", function () {
             escribirGuardados(leerGuardados().filter(function (g) { return g.id !== r.id; }));
+            dbEliminar(r.id);
             resultados = resultados.filter(function (item) { return item !== r; });
             tr.remove();
             actualizarContador();
@@ -152,10 +154,84 @@ function mostrarCuadro(r) {
     cont.appendChild(card);
 }
 
-function cargarGuardados() {
-    leerGuardados().forEach(function (r) { mostrarResultado(r, true); });
+// Base de datos gratuita (Supabase). Si no se configuran, solo se usa el almacenamiento del navegador.
+var SUPABASE_URL = "https://lcshvnmwcgnfukykrfwi.supabase.co";
+var SUPABASE_KEY = "sb_publishable_CEjmDJGCY6aEX48hnXAkfQ_OTLy1tFV";
+
+function dbActiva() {
+    return !!(SUPABASE_URL && SUPABASE_KEY);
 }
-document.addEventListener("DOMContentLoaded", cargarGuardados);
+
+function dbFetch(path, opciones) {
+    opciones = opciones || {};
+    opciones.headers = Object.assign({
+        "apikey": SUPABASE_KEY,
+        "Content-Type": "application/json"
+    }, opciones.headers || {});
+    // Las claves nuevas (sb_publishable_...) no son JWT y solo van en "apikey"
+    if (SUPABASE_KEY.indexOf("sb_") !== 0) {
+        opciones.headers["Authorization"] = "Bearer " + SUPABASE_KEY;
+    }
+    return fetch(SUPABASE_URL + "/rest/v1/registros" + path, opciones).then(function (resp) {
+        if (!resp.ok) throw new Error("HTTP " + resp.status);
+        return resp;
+    });
+}
+
+function dbGuardar(r) {
+    if (!dbActiva()) return;
+    dbFetch("", {
+        method: "POST",
+        headers: { "Prefer": "resolution=merge-duplicates" },
+        body: JSON.stringify({ id: r.id, data: r })
+    }).catch(function () {
+        document.getElementById("sendStatus").textContent = "No se pudo guardar en la base de datos (queda en este dispositivo).";
+    });
+}
+
+function dbEliminar(id) {
+    if (!dbActiva()) return;
+    dbFetch("?id=eq." + encodeURIComponent(id), { method: "DELETE" }).catch(function () {});
+}
+
+function dbListar() {
+    return dbFetch("?select=data&order=id.asc").then(function (resp) {
+        return resp.json();
+    }).then(function (filas) {
+        return filas.map(function (f) { return f.data; });
+    });
+}
+
+function cargarGuardados() {
+    var locales = leerGuardados();
+    locales.forEach(function (r) { mostrarResultado(r, true); });
+    if (!dbActiva()) return;
+
+    dbListar().then(function (remotos) {
+        var ids = {};
+        locales.forEach(function (r) { ids[r.id] = true; });
+        var nuevos = remotos.filter(function (r) { return !ids[r.id]; });
+        if (!nuevos.length) return;
+        escribirGuardados(locales.concat(nuevos));
+        nuevos.forEach(function (r) { mostrarResultado(r, true); });
+    }).catch(function () {});
+}
+
+var CLAVE_CONTADOR = "planilla_contador_inicial";
+
+function recordarContadorInicial() {
+    var campo = document.getElementById("initialMachineCounter");
+    var guardado = localStorage.getItem(CLAVE_CONTADOR);
+    if (guardado !== null) campo.value = guardado;
+    campo.addEventListener("input", function () {
+        localStorage.setItem(CLAVE_CONTADOR, campo.value);
+    });
+}
+
+document.addEventListener("DOMContentLoaded", function () {
+    recordarContadorInicial();
+    cargarGuardados();
+});
 
 function textoResultado(r) {
     return "Hora: " + r.hora +
