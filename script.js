@@ -315,8 +315,6 @@ function enviarPorEmail(r) {
     estado.textContent = "Enviando por mail...";
 
     var datos = {
-        _subject: "Cálculo de producción - " + r.hora,
-        _template: "table",
         Hora: r.hora,
         "Contador de máquina": r.contadorMaquina,
         "Golpes de máquina": r.golpesMaquina,
@@ -327,13 +325,13 @@ function enviarPorEmail(r) {
         "Descarte (bolsas)": r.bolsasDescarte,
         "Descarte (%)": r.porcentajeDescarte.toFixed(2) + "%"
     };
-    fetch("https://formsubmit.co/ajax/" + encodeURIComponent(DESTINO_EMAIL), {
+    fetch("/api/enviar", {
         method: "POST",
         headers: { "Content-Type": "application/json", "Accept": "application/json" },
         body: JSON.stringify(datos)
     }).then(function (resp) {
-        return resp.json().catch(function () { return {}; }).then(function (data) {
-            if (!resp.ok || data.success === "false" || data.success === false) {
+        return resp.json().then(function (data) {
+            if (!resp.ok || data.success !== true) {
                 throw new Error(data.message || ("HTTP " + resp.status));
             }
             estado.className = "ok";
