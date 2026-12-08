@@ -325,10 +325,19 @@ function enviarPorEmail(r) {
         "Descarte (bolsas)": r.bolsasDescarte,
         "Descarte (%)": r.porcentajeDescarte.toFixed(2) + "%"
     };
-    fetch("/api/enviar", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "Accept": "application/json" },
-        body: JSON.stringify(datos)
+    fetch("/api/enviar").then(function (resp) {
+        return resp.json().then(function (data) {
+            if (!resp.ok || data.success !== true || typeof data.access_key !== "string" || !data.access_key) {
+                throw new Error(data.message || "No se pudo obtener la configuración del correo.");
+            }
+            datos.access_key = data.access_key;
+            datos.subject = "Cálculo de producción - " + r.hora;
+            return fetch("https://api.web3forms.com/submit", {
+                method: "POST",
+                headers: { "Content-Type": "application/json", "Accept": "application/json" },
+                body: JSON.stringify(datos)
+            });
+        });
     }).then(function (resp) {
         return resp.json().then(function (data) {
             if (!resp.ok || data.success !== true) {

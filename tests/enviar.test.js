@@ -2,19 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const vm = require("node:vm");
-const enviar = require("../api/enviar.js");
-
-const datos = {
-    Hora: "12:00",
-    "Contador de máquina": 200,
-    "Golpes de máquina": 100,
-    "Bultos de 1ra": 1,
-    "Bultos de 2da": 0,
-    "Unidades de 1ra": 80,
-    "Unidades de 2da": 0,
-    "Descarte (bolsas)": 0.25,
-    "Descarte (%)": "20.00%"
-};
+const configuracion = require("../api/enviar.js");
 
 function respuesta() {
     return {
@@ -25,58 +13,31 @@ function respuesta() {
     };
 }
 
-test("envía solo los campos previstos y confirma la respuesta del proveedor", async (t) => {
-    const claveAnterior = process.env.WEB3FORMS_ACCESS_KEY;
+test("la función entrega la clave configurada sin cachearla y rechaza POST", (t) => {
+    const anterior = process.env.WEB3FORMS_ACCESS_KEY;
+    t.after(() => {
+        if (anterior === undefined) delete process.env.WEB3FORMS_ACCESS_KEY;
+        else process.env.WEB3FORMS_ACCESS_KEY = anterior;
+    });
     process.env.WEB3FORMS_ACCESS_KEY = "clave-de-prueba";
-    t.after(() => {
-        if (claveAnterior === undefined) delete process.env.WEB3FORMS_ACCESS_KEY;
-        else process.env.WEB3FORMS_ACCESS_KEY = claveAnterior;
-    });
-    const fetch = t.mock.method(globalThis, "fetch", async () => ({
-        ok: true, json: async () => ({ success: true })
-    }));
-    const res = respuesta();
-    await enviar({ method: "POST", body: { ...datos, access_key: "otra", subject: "otro" } }, res);
-
-    assert.equal(res.codigo, 200);
-    assert.equal(res.body.success, true);
-    const [url, opciones] = fetch.mock.calls[0].arguments;
-    assert.equal(url, "https://api.web3forms.com/submit");
-    const cuerpo = JSON.parse(opciones.body);
-    assert.equal(cuerpo.access_key, "clave-de-prueba");
-    assert.equal(cuerpo.subject, "Cálculo de producción - 12:00");
-    assert.equal(cuerpo["Descarte (%)"], "20.00%");
-});
-
-test("informa errores de configuración, datos y proveedor", async (t) => {
-    const claveAnterior = process.env.WEB3FORMS_ACCESS_KEY;
-    delete process.env.WEB3FORMS_ACCESS_KEY;
-    t.after(() => {
-        if (claveAnterior === undefined) delete process.env.WEB3FORMS_ACCESS_KEY;
-        else process.env.WEB3FORMS_ACCESS_KEY = claveAnterior;
-    });
     let res = respuesta();
-    await enviar({ method: "POST", body: datos }, res);
-    assert.equal(res.codigo, 503);
-    res = respuesta();
-    await enviar({ method: "POST", body: { ...datos, "Golpes de máquina": "100" } }, res);
-    assert.equal(res.codigo, 400);
-    res = respuesta();
-    await enviar({ method: "GET" }, res);
-    assert.equal(res.codigo, 405);
+    configuracion({ method: "GET" }, res);
+    assert.equal(res.codigo, 200);
+    assert.equal(res.body.access_key, "clave-de-prueba");
+    assert.equal(res.headers["Cache-Control"], "no-store");
 
-    process.env.WEB3FORMS_ACCESS_KEY = "clave-de-prueba";
-    t.mock.method(globalThis, "fetch", async () => ({
-        ok: true, status: 200, json: async () => ({ success: false })
-    }));
-    t.mock.method(console, "error", () => {});
     res = respuesta();
-    await enviar({ method: "POST", body: datos }, res);
-    assert.equal(res.codigo, 502);
-    assert.equal(res.body.success, false);
+    configuracion({ method: "POST" }, res);
+    assert.equal(res.codigo, 405);
+    assert.equal(res.headers.Allow, "GET");
+
+    delete process.env.WEB3FORMS_ACCESS_KEY;
+    res = respuesta();
+    configuracion({ method: "GET" }, res);
+    assert.equal(res.codigo, 503);
 });
 
-test("el navegador ofrece correo manual si el servidor no confirma el envío", async () => {
+function navegador(fetch) {
     const estado = {
         className: "", textContent: "", innerHTML: "", hijos: [],
         appendChild(hijo) { this.hijos.push(hijo); }
@@ -88,18 +49,52 @@ test("el navegador ofrece correo manual si el servidor no confirma el envío", a
             createTextNode(texto) { return texto; },
             createElement() { return {}; }
         },
-        fetch: async (url) => {
-            assert.equal(url, "/api/enviar");
-            return { ok: false, status: 503, json: async () => ({ success: false, message: "Sin configurar" }) };
-        },
-        encodeURIComponent
+        fetch, encodeURIComponent
     };
     vm.runInNewContext(fs.readFileSync("script.js", "utf8"), contexto);
     contexto.enviarPorEmail({
         hora: "12:00", contadorMaquina: 200, golpesMaquina: 100, bultos1: 1,
         bultos2: 0, unidades1: 80, unidades2: 0, bolsasDescarte: 0.25, porcentajeDescarte: 20
     });
+    return estado;
+}
+
+test("el navegador envía los datos a Web3Forms y confirma el resultado", async () => {
+    const llamadas = [];
+    const estado = navegador(async (url, opciones) => {
+        llamadas.push({ url, opciones });
+        if (url === "/api/enviar") {
+            return { ok: true, json: async () => ({ success: true, access_key: "clave-de-prueba" }) };
+        }
+        return { ok: true, json: async () => ({ success: true }) };
+    });
     await new Promise((resolve) => setImmediate(resolve));
-    assert.equal(estado.className, "error");
-    assert.match(estado.hijos[1].href, /^mailto:/);
+    assert.equal(llamadas.length, 2);
+    assert.equal(llamadas[1].url, "https://api.web3forms.com/submit");
+    const datos = JSON.parse(llamadas[1].opciones.body);
+    assert.equal(datos.access_key, "clave-de-prueba");
+    assert.equal(datos.subject, "Cálculo de producción - 12:00");
+    assert.equal(datos["Descarte (%)"], "20.00%");
+    assert.equal(estado.className, "ok");
+});
+
+test("ofrece correo manual si falta la configuración o Web3Forms rechaza el envío", async () => {
+    for (const fallo of ["configuracion", "proveedor", "red"]) {
+        const llamadas = [];
+        const estado = navegador(async (url) => {
+            llamadas.push(url);
+            if (url === "/api/enviar") {
+                if (fallo === "configuracion") {
+                    return { ok: false, status: 503, json: async () => ({ success: false, message: "Sin configurar" }) };
+                }
+                return { ok: true, json: async () => ({ success: true, access_key: "clave-de-prueba" }) };
+            }
+            if (fallo === "red") throw new Error("Error de red");
+            return { ok: false, status: 403, json: async () => ({ success: false, message: "Rechazado" }) };
+        });
+        await new Promise((resolve) => setImmediate(resolve));
+        assert.equal(estado.className, "error");
+        assert.match(estado.hijos[1].href, /^mailto:/);
+        assert.equal(llamadas.length, fallo === "configuracion" ? 1 : 2);
+    }
 });
